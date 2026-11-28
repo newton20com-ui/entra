@@ -1,0 +1,2 @@
+import {db} from './db';
+export async function getEvent(slug:string){const rows=await db()`SELECT e.id,e.slug,e.title,e.description,e.venue,e.city,e.starts_at,e.currency,o.name organizer FROM ticketing.events e JOIN ticketing.organizers o ON o.id=e.organizer_id WHERE e.slug=${slug} AND e.status='published'`;if(!rows.length)return null;const event=rows[0];const types=await db()`SELECT id,name,price_minor,capacity-allocated available FROM ticketing.ticket_types WHERE event_id=${event.id} ORDER BY price_minor`;return {event,types};}

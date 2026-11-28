@@ -1,0 +1,3 @@
+import {getEvent} from '@/lib/events';import {notFound} from 'next/navigation';import {Checkout} from '@/components/checkout';
+export const dynamic='force-dynamic';
+export default async function Embed({params}:{params:Promise<{slug:string}>}){const d=await getEvent((await params).slug);if(!d)notFound();return <main className="wrap narrow"><h1>{d.event.title}</h1><Checkout types={d.types as any} eventId={d.event.id}/></main>}
