@@ -6,3 +6,6 @@ Current boundaries: private events with revocable bearer invitation links; publi
 
 ## Follow-up: guest recovery
 Migration 005 adds atomic fixed-window rate limits. Guest recovery uses the high-entropy existing reservation UUID as a bearer secret, POST only, no email-based account linking, no caching. Existing legacy QR hashes are not recoverable. New anonymous reservations expose the private receipt code, including when the network response is uncertain. New reservation intentionally clears the previous idempotency key. Rate limits are per trusted Vercel IP or account, and per event/email; outside Vercel the fallback is shared. Add scheduled expiry cleanup of request_limits before production and load-test NAT fairness. No live payments.
+
+## Follow-up: creation resilience
+Migration 006 adds an event creation UUID, unique across events. The authenticated owner can retry the same request after a lost response without creating another event. Creation form saves incomplete text fields, currency, ticket types and compressed JPEG locally per account, not across devices. Preview includes event details and tickets; it is an approximation rather than a pixel-identical public page. Server-side drafts still require valid complete fields. Apply migration 006 before running this version. Browser recovery tests pending.

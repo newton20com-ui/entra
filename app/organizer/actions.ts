@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {revalidatePath} from 'next/cache';
 
 const schema=z.object({
+ requestKey:z.uuid(),
  name:z.string().trim().min(2,"Indiquez le nom de l’organisateur (2 caractères minimum).").max(120),
  title:z.string().trim().min(3,"Indiquez un titre d’au moins 3 caractères.").max(160),
  description:z.string().max(5000,"La description est trop longue."),
@@ -24,7 +25,11 @@ export async function createEvent(form:FormData):Promise<CreateEventResult>{
  const parsed=schema.safeParse(Object.fromEntries(form));
  if(!parsed.success)return {ok:false,message:parsed.error.issues[0]?.message??"Vérifiez les informations."};
  const input=parsed.data;
- // The current event market is Burkina Faso (UTC+0 year-round).
+ async function previous():Promise<CreateEventResult|null>{
+  const rows=await db()`SELECT e.slug,e.status FROM ticketing.events e JOIN ticketing.organizers o ON o.id=e.organizer_id WHERE e.creation_key=${input.requestKey} AND o.owner_auth_id=${u!.id}`;
+  return rows.length&&['draft','published'].includes(rows[0].status)?{ok:true,slug:String(rows[0].slug),status:rows[0].status as 'draft'|'published'}:null;
+ }
+ try{const existing=await previous();if(existing)return existing;}catch{return {ok:false,message:"Service de création indisponible. Vos informations sont conservées."};}
  let ticketTypes;
  try{ticketTypes=z.array(z.object({name:z.string().trim().min(1).max(100),price:z.number().int().min(0).max(100000000),capacity:z.number().int().min(1).max(10000)})).min(1).max(20).parse(JSON.parse(input.tickets));new Intl.DateTimeFormat('en',{timeZone:input.timezone});}catch{return {ok:false,message:"Vérifiez les billets et le fuseau horaire."}}
  if(input.intent==='publish'&&ticketTypes.some(t=>t.price>0))return {ok:false,message:"Le paiement n’est pas encore activé. Enregistrez cet événement payant en brouillon."};
@@ -41,8 +46,9 @@ export async function createEvent(form:FormData):Promise<CreateEventResult>{
  const id=randomUUID();
  const slug=(input.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'evenement')+'-'+id.slice(0,8);
  try{
-  await db()`WITH org AS (INSERT INTO ticketing.organizers(owner_auth_id,name,slug) VALUES(${u.id},${input.name},${'org-'+id}) RETURNING id), ev AS (INSERT INTO ticketing.events(id,organizer_id,slug,title,description,city,venue,starts_at,status,category,country_code,currency,timezone,visibility,accent,fee_payer) SELECT ${id},id,${slug},${input.title},${input.description},${input.city},${input.venue},${startsAt.toISOString()}::timestamptz,${status},${input.category},${input.country},${input.currency},${input.timezone},${input.visibility},${input.accent},${input.feePayer} FROM org RETURNING id), poster AS (INSERT INTO ticketing.event_posters(event_id,image_bytes) SELECT id,decode(${image}::text,'base64') FROM ev WHERE ${image}::text IS NOT NULL RETURNING event_id) INSERT INTO ticketing.ticket_types(event_id,name,price_minor,capacity) SELECT ev.id,t.name,t.price,t.capacity FROM ev CROSS JOIN jsonb_to_recordset(${JSON.stringify(ticketTypes)}::jsonb) AS t(name text,price bigint,capacity integer)`;
+  await db()`WITH org AS (INSERT INTO ticketing.organizers(owner_auth_id,name,slug) VALUES(${u.id},${input.name},${'org-'+id}) RETURNING id), ev AS (INSERT INTO ticketing.events(id,organizer_id,slug,title,description,city,venue,starts_at,status,category,country_code,currency,timezone,visibility,accent,fee_payer,creation_key) SELECT ${id},id,${slug},${input.title},${input.description},${input.city},${input.venue},${startsAt.toISOString()}::timestamptz,${status},${input.category},${input.country},${input.currency},${input.timezone},${input.visibility},${input.accent},${input.feePayer},${input.requestKey} FROM org RETURNING id), poster AS (INSERT INTO ticketing.event_posters(event_id,image_bytes) SELECT id,decode(${image}::text,'base64') FROM ev WHERE ${image}::text IS NOT NULL RETURNING event_id) INSERT INTO ticketing.ticket_types(event_id,name,price_minor,capacity) SELECT ev.id,t.name,t.price,t.capacity FROM ev CROSS JOIN jsonb_to_recordset(${JSON.stringify(ticketTypes)}::jsonb) AS t(name text,price bigint,capacity integer)`;
  }catch(error){
+  try{const existing=await previous();if(existing)return existing;}catch{}
   console.error('[create-event] database failure',error instanceof Error?error.name:'unknown',typeof error==='object'&&error!==null&&'code' in error?String(error.code):'');
   return {ok:false,message:"La publication a échoué côté serveur. Vos informations sont conservées. Réessayez."};
  }
