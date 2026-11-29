@@ -1,1 +1,1 @@
-export {default,dynamic} from '../page';
+import Organizer from '../page';export const dynamic='force-dynamic';export default Organizer;
