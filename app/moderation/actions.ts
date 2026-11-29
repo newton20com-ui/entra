@@ -1,0 +1,2 @@
+'use server';import {user} from '@/lib/auth';import {db} from '@/lib/db';import {z} from 'zod';import {revalidatePath} from 'next/cache';
+export async function reviewReport(form:FormData){const u=await user();if(!u||!(process.env.ENTRA_MODERATOR_IDS||'').split(',').map(x=>x.trim()).includes(u.id))throw new Error('Accès refusé');const b=z.object({id:z.uuid(),status:z.enum(['reviewed','dismissed'])}).parse(Object.fromEntries(form));await db()`UPDATE ticketing.event_reports SET status=${b.status} WHERE id=${b.id} AND status='open'`;revalidatePath('/moderation')}
