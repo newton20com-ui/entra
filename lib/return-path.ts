@@ -1,0 +1,1 @@
+export function returnPath(value:unknown){return typeof value==='string'&&['/account','/organizer','/organizer/new'].includes(value)?value:'/account';}

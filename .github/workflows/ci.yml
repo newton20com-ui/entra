@@ -1,7 +1,7 @@
 name: Verify ENTRA
 on:
   push:
-    branches: [main]
+    branches: [main, 'internal-*']
   pull_request:
 permissions:
   contents: read

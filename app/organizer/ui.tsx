@@ -1,44 +1,26 @@
 'use client';import {createAuthClient} from '@neon/auth/next';import {useState} from 'react';import {useRouter} from 'next/navigation';
 const client=createAuthClient();
-export function SignOut(){const r=useRouter();return <button className="outline" onClick={async()=>{await client.signOut();r.replace('/');r.refresh()}}>Déconnexion</button>}
+export function SignOut(){const r=useRouter();return <button className="outline" onClick={async()=>{const result=await client.signOut();if(result.error)return;r.replace('/account');r.refresh()}}>Déconnexion</button>}
 import type {CreateEventResult} from './actions';
-export function OrganizerForm({action}:{action:(f:FormData)=>Promise<CreateEventResult>}){
- const [error,setError]=useState(''),[busy,setBusy]=useState(false),[published,setPublished]=useState('');
- const router=useRouter();
- const today=new Date().toISOString().slice(0,10);
- return <form className="form" onSubmit={async e=>{
-   e.preventDefault();if(busy)return;
-   const form=e.currentTarget;
-   const data=new FormData(form);
-   setError('');setPublished('');
-   const date=String(data.get('date')??''),time=String(data.get('time')??'');
-   const start=new Date(date+'T'+time+':00Z').getTime();
-   if(!Number.isFinite(start)||start<=Date.now()){
-    setError("Choisissez une date et une heure futures (heure du Burkina Faso, UTC+0).");return;
-   }
-   setBusy(true);
-   try{
-    const result=await action(data);
-    if(!result.ok){setError(result.message);return;}
-    setPublished(result.slug);
-    form.reset();
-    router.refresh();
-   }catch{setError("Impossible de joindre le serveur. Vos informations sont conservées. Réessayez.");}
-   finally{setBusy(false)}
- }}>
-  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:'grid',gap:16}}>
-   <label>Nom de l'organisateur<input name="name" required minLength={2} maxLength={120}/></label>
-   <label>Titre<input name="title" required minLength={3} maxLength={160}/></label>
-   <label>Description<textarea name="description" maxLength={5000}/></label>
-   <label>Ville<input name="city" required minLength={2} maxLength={100}/></label>
-   <label>Lieu<input name="venue" maxLength={200}/></label>
-   <label>Date de début<input type="date" name="date" min={today} required/></label>
-   <label>Heure de début<input type="time" name="time" required step={60}/><span className="muted" style={{fontWeight:400}}>Heure du Burkina Faso (UTC+0).</span></label>
-   <label>Nombre de places<input type="number" name="capacity" min={1} max={10000} step={1} defaultValue={100} required/></label>
-  </fieldset>
-  {error&&<p className="error" role="alert">{error}</p>}
-  {published&&<div role="status" style={{padding:12,border:'1px solid var(--line)',borderRadius:8}}><p>Événement publié avec succès.</p><a className="quiet-link" href={'/e/'+published}>Voir mon événement →</a></div>}
-  <button disabled={busy}>{busy?'Publication…':'Publier gratuitement'}</button>
+import {Icon} from '@/components/icons';
+async function compressPoster(file:File):Promise<File>{
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw new Error("Choisissez une image JPG, PNG ou WebP de 15 Mo maximum.");
+ const bitmap=await createImageBitmap(file);
+ try{const scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw new Error("Image non lisible.");ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);for(const quality of [.85,.68,.48,.3]){const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(blob&&blob.size<=350000)return new File([blob],'poster.jpg',{type:'image/jpeg'});}throw new Error("L’image est trop lourde. Essayez une autre affiche.");}finally{bitmap.close();}
+}
+export function OrganizerForm({action,organizerName}:{action:(f:FormData)=>Promise<CreateEventResult>;organizerName:string}){
+ const [error,setError]=useState(''),[imageError,setImageError]=useState(''),[busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[published,setPublished]=useState(''),[poster,setPoster]=useState<File|null>(null),[preview,setPreview]=useState('');const router=useRouter();const today=new Date().toISOString().slice(0,10);
+ async function selectPoster(file:File|undefined){if(!file)return;setImageBusy(true);setImageError('');try{const compressed=await compressPoster(file);const url=URL.createObjectURL(compressed);if(preview)URL.revokeObjectURL(preview);setPoster(compressed);setPreview(url)}catch(e){setImageError(e instanceof Error?e.message:'Image non lisible.')}finally{setImageBusy(false)}}
+ return <form className="create-form" onSubmit={async e=>{e.preventDefault();if(busy||imageBusy)return;const form=e.currentTarget;const data=new FormData(form);if(poster)data.set('poster',poster);setError('');setPublished('');const start=new Date(String(data.get('date'))+'T'+String(data.get('time'))+':00Z').getTime();if(!Number.isFinite(start)||start<=Date.now()){setError('Choisissez une date et une heure futures (heure du Burkina Faso).');return;}setBusy(true);try{const result=await action(data);if(!result.ok){setError(result.message);return}setPublished(result.slug);form.reset();if(preview)URL.revokeObjectURL(preview);setPoster(null);setPreview('');router.refresh()}catch{setError('Impossible de joindre le serveur. Vos informations sont conservées.')}finally{setBusy(false)}}}>
+ <fieldset disabled={busy||imageBusy} className="create-fields">
+  <section className="panel create-section"><div className="section-number">01</div><h2>Affiche de l’événement</h2><p className="muted">Donnez envie de participer. L’image apparaîtra sur votre billetterie et dans le catalogue.</p><label className="poster-picker">{preview?<img src={preview} alt="Aperçu de votre affiche"/>:<div><Icon name="plus" width="32" height="32"/><strong>Ajouter une image</strong><span>JPG, PNG ou WebP · facultatif</span></div>}<input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choisir une affiche" onChange={e=>{void selectPoster(e.target.files?.[0]);e.target.value=''}}/></label>{imageBusy&&<p role="status">Préparation de l’image…</p>}{preview&&<button type="button" className="outline" onClick={()=>{URL.revokeObjectURL(preview);setPreview('');setPoster(null);setImageError('')}}>Retirer l’affiche</button>}{imageError&&<p className="error" role="alert">{imageError}</p>}</section>
+  <section className="panel create-section form"><div className="section-number">02</div><h2>Informations</h2><label>Titre de l’événement<input name="title" required minLength={3} maxLength={160} placeholder="Ex. Festival de musique"/></label><label>Catégorie<select name="category" defaultValue="other"><option value="other">Autre événement</option><option value="music">Concert / musique</option><option value="sports">Sport / match</option><option value="conference">Conférence / formation</option><option value="culture">Culture / spectacle</option><option value="party">Soirée / festival</option></select></label><label>Nom de l’organisateur<input name="name" defaultValue={organizerName} required minLength={2} maxLength={120}/></label><label>Description<textarea name="description" maxLength={5000} placeholder="Présentez votre événement…"/></label></section>
+  <section className="panel create-section form"><div className="section-number">03</div><h2>Date et lieu</h2><div className="field-pair"><label>Date de début<input type="date" name="date" min={today} required/></label><label>Heure de début<input type="time" name="time" required step={60}/></label></div><p className="muted">Fuseau horaire : Burkina Faso (UTC+0).</p><label>Ville<input name="city" required minLength={2} maxLength={100} placeholder="Ouagadougou"/></label><label>Lieu<input name="venue" maxLength={200} placeholder="Nom de la salle, adresse…"/></label></section>
+  <section className="panel create-section form"><div className="section-number">04</div><h2>Billetterie</h2><span className="pill">Entrée générale · gratuite</span><label>Nombre de places<input type="number" name="capacity" min={1} max={10000} step={1} defaultValue={100} required/></label><p className="muted">Les billets payants seront disponibles après l’intégration du paiement.</p></section>
+ </fieldset>
+ {error&&<p className="error" role="alert">{error}</p>}
+ {published&&<div className="panel" role="status"><h2>Événement publié !</h2><p>Votre billetterie est prête.</p><a className="button" href={'/e/'+published}>Voir mon événement <Icon name="arrow"/></a></div>}
+ <div className="publish-bar"><div><strong>Publication gratuite</strong><p className="muted">Vérifiez les informations avant de publier.</p></div><button disabled={busy||imageBusy}>{busy?'Publication…':'Publier mon événement'}<Icon name="arrow"/></button></div>
  </form>
 }
 export function CheckIn({eventId}:{eventId:string}){const [msg,setMsg]=useState(''),[busy,setBusy]=useState(false);return <form className="form" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const f=new FormData(e.currentTarget);const res=await fetch('/api/check-in',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({eventId,token:f.get('token')})});const data=await res.json();setMsg(data.message||'Erreur de validation')}catch{setMsg('Réseau indisponible')}finally{setBusy(false)}}}><label>Code du billet<input name="token" required placeholder="Code affiché sous le QR"/></label><button disabled={busy}>Valider l'entrée</button><p role="status">{msg}</p></form>}
