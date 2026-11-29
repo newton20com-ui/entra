@@ -1,0 +1,3 @@
+'use server';
+import {cookies} from 'next/headers';import {redirect} from 'next/navigation';
+export async function savePreferences(form:FormData){const c=await cookies();const options={path:'/',sameSite:'lax' as const,maxAge:31536000,secure:process.env.NODE_ENV==='production',httpOnly:true};const mode=form.get('mode')==='organizer'?'organizer':'participant';c.set('entra_mode',mode,options);c.set('entra_lang',form.get('lang')==='en'?'en':'fr',options);c.set('entra_city',String(form.get('city')||'Ouagadougou').trim().slice(0,100)||'Ouagadougou',options);redirect(mode==='organizer'?'/organizer':'/');}

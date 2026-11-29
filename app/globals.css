@@ -22,3 +22,5 @@ body{min-height:100dvh}
  .embed-wrap{padding-bottom:16px}
  #search{scroll-margin-top:72px}
 }
+
+.catalog-heading{margin:6px 0 18px}.catalog-heading h1{font-size:clamp(2rem,6vw,3rem);margin:5px 0}.catalog-filters{max-width:820px;margin-bottom:24px}.filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.filter-grid label{min-width:0}.app-nav .nav-create .nav-icon{display:grid;place-items:center;background:#C83D27;color:white;border-radius:14px;width:42px;height:38px}.app-nav .nav-create svg{width:24px;height:24px}.desktop-nav a{white-space:nowrap}.ticket-list{display:grid;gap:12px}.ticket-list .qr{width:min(220px,100%)}@media(max-width:620px){.mobile-nav.app-nav{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}.app-nav a{font-size:.64rem}.filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog-filters{padding:14px}.desktop-nav{display:none}}
