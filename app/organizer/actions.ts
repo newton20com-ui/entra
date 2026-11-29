@@ -14,9 +14,9 @@ const schema=z.object({
  date:z.iso.date("Choisissez une date valide."),
  time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/,"Choisissez une heure valide."),
  category:z.enum(['music','sports','conference','culture','party','other']),
- capacity:z.coerce.number().int("Le nombre de places doit être entier.").min(1,"Il faut au moins une place.").max(10000,"Maximum : 10 000 places.")
+ country:z.string().regex(/^[A-Z]{2}$/),currency:z.enum(['XOF','NGN','EUR','USD','GBP','XAF','GHS','KES']),timezone:z.string().min(1).max(80),visibility:z.enum(['public','unlisted','private']),accent:z.string().regex(/^#[0-9a-fA-F]{6}$/),feePayer:z.enum(['buyer','organizer']),intent:z.enum(['draft','publish']),tickets:z.string().max(12000)
 });
-export type CreateEventResult={ok:true;slug:string}|{ok:false;message:string};
+export type CreateEventResult={ok:true;slug:string;status:'draft'|'published'}|{ok:false;message:string};
 export async function createEvent(form:FormData):Promise<CreateEventResult>{
  let u;
  try{u=await user()}catch{return {ok:false,message:"Impossible de vérifier votre session. Réessayez dans un instant."}}
@@ -25,8 +25,13 @@ export async function createEvent(form:FormData):Promise<CreateEventResult>{
  if(!parsed.success)return {ok:false,message:parsed.error.issues[0]?.message??"Vérifiez les informations."};
  const input=parsed.data;
  // The current event market is Burkina Faso (UTC+0 year-round).
- const startsAt=new Date(input.date+'T'+input.time+':00Z');
- if(!Number.isFinite(startsAt.getTime())||startsAt.getTime()<=Date.now())return {ok:false,message:"La date et l’heure de début doivent être dans le futur (heure du Burkina Faso, UTC+0)."};
+ let ticketTypes;
+ try{ticketTypes=z.array(z.object({name:z.string().trim().min(1).max(100),price:z.number().int().min(0).max(100000000),capacity:z.number().int().min(1).max(10000)})).min(1).max(20).parse(JSON.parse(input.tickets));new Intl.DateTimeFormat('en',{timeZone:input.timezone});}catch{return {ok:false,message:"Vérifiez les billets et le fuseau horaire."}}
+ if(input.intent==='publish'&&ticketTypes.some(t=>t.price>0))return {ok:false,message:"Le paiement n’est pas encore activé. Enregistrez cet événement payant en brouillon."};
+ const timeRows=await db()`SELECT (${input.date+' '+input.time}::timestamp AT TIME ZONE ${input.timezone}) AS start`;
+ const startsAt=new Date(timeRows[0].start);
+ if(!Number.isFinite(startsAt.getTime())||startsAt.getTime()<=Date.now())return {ok:false,message:"Choisissez une date et une heure futures."};
+ const status=input.intent==='draft'?'draft':'published';
  const poster=form.get('poster');
  let image:string|null=null;
  if(poster instanceof File&&poster.size){
@@ -36,12 +41,12 @@ export async function createEvent(form:FormData):Promise<CreateEventResult>{
  const id=randomUUID();
  const slug=(input.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'evenement')+'-'+id.slice(0,8);
  try{
-  await db()`WITH org AS (INSERT INTO ticketing.organizers(owner_auth_id,name,slug) VALUES(${u.id},${input.name},${'org-'+id}) RETURNING id), ev AS (INSERT INTO ticketing.events(id,organizer_id,slug,title,description,city,venue,starts_at,status,category) SELECT ${id},id,${slug},${input.title},${input.description},${input.city},${input.venue},${startsAt.toISOString()}::timestamptz,'published',${input.category} FROM org RETURNING id), poster AS (INSERT INTO ticketing.event_posters(event_id,image_bytes) SELECT id,decode(${image}::text,'base64') FROM ev WHERE ${image}::text IS NOT NULL RETURNING event_id) INSERT INTO ticketing.ticket_types(event_id,name,price_minor,capacity) SELECT id,'Entrée générale',0,${input.capacity} FROM ev`;
+  await db()`WITH org AS (INSERT INTO ticketing.organizers(owner_auth_id,name,slug) VALUES(${u.id},${input.name},${'org-'+id}) RETURNING id), ev AS (INSERT INTO ticketing.events(id,organizer_id,slug,title,description,city,venue,starts_at,status,category,country_code,currency,timezone,visibility,accent,fee_payer) SELECT ${id},id,${slug},${input.title},${input.description},${input.city},${input.venue},${startsAt.toISOString()}::timestamptz,${status},${input.category},${input.country},${input.currency},${input.timezone},${input.visibility},${input.accent},${input.feePayer} FROM org RETURNING id), poster AS (INSERT INTO ticketing.event_posters(event_id,image_bytes) SELECT id,decode(${image}::text,'base64') FROM ev WHERE ${image}::text IS NOT NULL RETURNING event_id) INSERT INTO ticketing.ticket_types(event_id,name,price_minor,capacity) SELECT ev.id,t.name,t.price,t.capacity FROM ev CROSS JOIN jsonb_to_recordset(${JSON.stringify(ticketTypes)}::jsonb) AS t(name text,price bigint,capacity integer)`;
  }catch(error){
   console.error('[create-event] database failure',error instanceof Error?error.name:'unknown',typeof error==='object'&&error!==null&&'code' in error?String(error.code):'');
   return {ok:false,message:"La publication a échoué côté serveur. Vos informations sont conservées. Réessayez."};
  }
  revalidatePath('/organizer');
  revalidatePath('/');
- return {ok:true,slug};
+ return {ok:true,slug,status};
 }
