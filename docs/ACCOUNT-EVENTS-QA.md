@@ -6,3 +6,5 @@
 - Images limitées à 350 Ko et stockées dans une table dédiée pour ce premier lot; évoluer vers object storage avant croissance importante.
 - Vercel: internal-* ne déclenche pas les déploiements. main reste inchangée. Réactiver les previews si nécessaire après validation.
 - Les billets payants et l'association sécurisée des billets achetés en invité sont hors de ce lot.
+
+- Interface applicative : aucun footer marketing sur les pages; barre mobile fixe, contenu non masqué par celle-ci, en-tête compact et respect des zones sûres en PWA; vérifier aussi le module embarqué sans navigation.
