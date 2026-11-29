@@ -1,2 +1,3 @@
+import {preferences} from '@/lib/preferences';import {user} from '@/lib/auth';
 import {getEvent} from '@/lib/events';import {notFound} from 'next/navigation';import {Checkout} from '@/components/checkout';
-export const dynamic='force-dynamic';export default async function Embed({params}:{params:Promise<{slug:string}>}){const d=await getEvent((await params).slug);if(!d)notFound();return <main className="embed-wrap"><h1>{d.event.title}</h1><Checkout types={d.types as any} eventId={d.event.id}/></main>}
+export const dynamic='force-dynamic';export default async function Embed({params}:{params:Promise<{slug:string}>}){const d=await getEvent((await params).slug);if(!d||d.event.visibility==='private')notFound();const u=await user();const en=(await preferences()).lang==='en';return <main className="embed-wrap"><h1>{d.event.title}</h1><Checkout types={d.types as any} eventId={d.event.id} initialEmail={u?.email??''} currency={d.event.currency} en={en}/></main>}
