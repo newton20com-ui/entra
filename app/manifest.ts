@@ -1,1 +1,1 @@
-import type {MetadataRoute} from 'next';export default function manifest():MetadataRoute.Manifest{return {name:'Entra',short_name:'Entra',start_url:'/',display:'standalone',background_color:'#f7f6f0',theme_color:'#184738',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml'}]}}
+import type {MetadataRoute} from 'next';export default function manifest():MetadataRoute.Manifest{return {name:'Entra',short_name:'Entra',start_url:'/',display:'standalone',background_color:'#faf9f7',theme_color:'#c83d27',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml'}]}}

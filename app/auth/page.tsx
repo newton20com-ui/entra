@@ -1,43 +1,5 @@
 'use client';
-import {createAuthClient} from '@neon/auth/next';
-import {useState} from 'react';
-const client=createAuthClient();
-type Mode='login'|'signup';
-function failure(e:unknown,mode:Mode){
-  const v=e&&typeof e==='object'?e as Record<string,unknown>:{};
-  const nested=v.error&&typeof v.error==='object'?v.error as Record<string,unknown>:{};
-  const status=Number(v.status??v.statusCode??nested.status??nested.statusCode??0);
-  const detail=[v.code,v.message,nested.code,nested.message].map(String).join(' ').toUpperCase();
-  if(status===429||/RATE.LIMIT|TOO MANY/.test(detail))return 'Trop de tentatives. Réessaie dans quelques minutes.';
-  if(/INVALID.ORIGIN|UNTRUSTED.ORIGIN|FORBIDDEN.ORIGIN/.test(detail))return 'Adresse du site non autorisée. Utilise entra-ten.vercel.app.';
-  if(mode==='signup'&&/ALREADY|EXISTS/.test(detail))return 'Un compte existe déjà. Connecte-toi.';
-  if(status===401||/INVALID_EMAIL_OR_PASSWORD|INVALID_PASSWORD|INVALID_CREDENTIAL|INVALID EMAIL OR PASSWORD|USER_NOT_FOUND|UNAUTHORIZED/.test(detail))return 'Adresse e-mail ou mot de passe incorrect.';
-  if(/EMAIL_NOT_VERIFIED/.test(detail))return 'La connexion est bloquée par la configuration du compte. Contacte le support.';
-  if(status>=500||/FAILED TO FETCH|NETWORK|TIMEOUT/.test(detail))return 'Le service de connexion ne répond pas. Réessaie dans un instant.';
-  return mode==='signup'?'Impossible de créer le compte. Vérifie les informations.':'Connexion non aboutie. Vérifie tes identifiants et réessaie.';
-}
-export default function AuthPage(){
-  const [mode,setMode]=useState<Mode>('login'),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
-  return <main className="wrap"><section className="panel narrow">
-    <h1>{mode==='signup'?'Créer mon compte':'Bon retour'}</h1>
-    <p className="muted">Votre espace organisateur Entra.</p>
-    <form className="form" onSubmit={async e=>{
-      e.preventDefault();if(busy)return;setBusy(true);setMsg('');
-      const d=new FormData(e.currentTarget);const email=String(d.get('email')).trim().toLowerCase();const password=String(d.get('password'));
-      try{
-        const r=mode==='signup'?await client.signUp.email({email,password,name:String(d.get('name')).trim()}):await client.signIn.email({email,password});
-        if(r.error){setMsg(failure(r.error,mode));return;}
-        window.location.assign('/organizer');
-      }catch(err){setMsg(failure(err,mode));}finally{setBusy(false);}
-    }}>
-      {mode==='signup'&&<label>Nom<input required name="name" autoComplete="name"/></label>}
-      <label>Adresse e-mail<input required type="email" name="email" autoComplete="email"/></label>
-      <label>Mot de passe<input required minLength={mode==='signup'?8:undefined} type="password" name="password" autoComplete={mode==='signup'?'new-password':'current-password'}/></label>
-      <button disabled={busy}>{busy?'Patientez…':mode==='signup'?'Créer mon compte':'Se connecter'}</button>
-      {msg&&<p role="status">{msg}</p>}
-    </form>
-    <div className="stack" style={{marginTop:18}}>
-      <button className="outline" disabled={busy} onClick={()=>{setMode(mode==='login'?'signup':'login');setMsg('')}}>{mode==='login'?'Créer un compte':'Revenir à la connexion'}</button>
-    </div>
-  </section></main>
-}
+import {createAuthClient} from '@neon/auth/next';import {useState} from 'react';import {Icon} from '@/components/icons';
+const client=createAuthClient();type Mode='login'|'signup';
+function failure(e:unknown,mode:Mode){const v=e&&typeof e==='object'?e as Record<string,unknown>:{};const nested=v.error&&typeof v.error==='object'?v.error as Record<string,unknown>:{};const status=Number(v.status??v.statusCode??nested.status??nested.statusCode??0);const detail=[v.code,v.message,nested.code,nested.message].map(String).join(' ').toUpperCase();if(status===429||/RATE.LIMIT|TOO MANY/.test(detail))return 'Trop de tentatives. Réessayez dans quelques minutes.';if(/INVALID.ORIGIN|UNTRUSTED.ORIGIN|FORBIDDEN.ORIGIN/.test(detail))return 'Adresse du site non autorisée. Utilisez entra-ten.vercel.app.';if(mode==='signup'&&/ALREADY|EXISTS/.test(detail))return 'Un compte existe déjà. Connectez-vous.';if(status===401||/INVALID_EMAIL_OR_PASSWORD|INVALID_PASSWORD|INVALID_CREDENTIAL|INVALID EMAIL OR PASSWORD|USER_NOT_FOUND|UNAUTHORIZED/.test(detail))return 'Adresse e-mail ou mot de passe incorrect.';if(/EMAIL_NOT_VERIFIED/.test(detail))return 'La connexion est bloquée par la configuration du compte. Contactez le support.';if(status>=500||/FAILED TO FETCH|NETWORK|TIMEOUT/.test(detail))return 'Le service de connexion ne répond pas. Réessayez.';return mode==='signup'?'Impossible de créer le compte. Vérifiez les informations.':'Connexion non aboutie. Vérifiez vos identifiants.'}
+export default function AuthPage(){const [mode,setMode]=useState<Mode>('login'),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[show,setShow]=useState(false);return <main className="wrap"><div className="auth-shell"><aside className="auth-art" aria-hidden="true"><span className="feature-kicker">ENTRA / LIVE CULTURE</span><div className="auth-ticket">See you<br/>there.<small>ADMIT ONE · ENTRA.</small></div><div><h2>Les moments qui comptent.</h2><p>Découvrez, organisez et vivez vos événements.</p></div></aside><section className="auth-content"><h1>{mode==='login'?'Bon retour.':'Bienvenue.'}</h1><p className="muted">{mode==='login'?'Connectez-vous à votre espace Entra.':'Créez gratuitement votre compte.'}</p><div className="auth-tabs"><button type="button" className={'text-button '+(mode==='login'?'selected':'')} disabled={busy} onClick={()=>{setMode('login');setMsg('');setShow(false)}}>Connexion</button><button type="button" className={'text-button '+(mode==='signup'?'selected':'')} disabled={busy} onClick={()=>{setMode('signup');setMsg('');setShow(false)}}>Inscription</button></div><form className="form" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setMsg('');const d=new FormData(e.currentTarget);const email=String(d.get('email')).trim().toLowerCase(),password=String(d.get('password'));try{const r=mode==='signup'?await client.signUp.email({email,password,name:String(d.get('name')).trim()}):await client.signIn.email({email,password});if(r.error){setMsg(failure(r.error,mode));return}window.location.assign('/organizer')}catch(err){setMsg(failure(err,mode))}finally{setBusy(false)}}}>{mode==='signup'&&<label>Nom complet<input required name="name" autoComplete="name" placeholder="Votre nom"/></label>}<label>Adresse e-mail<input required type="email" name="email" autoComplete="email" placeholder="nom@exemple.com"/></label><label>Mot de passe<span className="password-field"><input required minLength={mode==='signup'?8:undefined} type={show?'text':'password'} name="password" autoComplete={mode==='signup'?'new-password':'current-password'} placeholder={mode==='signup'?'8 caractères minimum':'Votre mot de passe'}/><button type="button" className="icon-button" aria-label={show?'Masquer le mot de passe':'Afficher le mot de passe'} aria-pressed={show} onClick={()=>setShow(!show)}><Icon name={show?'eyeoff':'eye'}/></button></span></label><button className="auth-submit" disabled={busy}>{busy?'Connexion…':mode==='signup'?'Créer mon compte':'Se connecter'} <Icon name="arrow" width="18" height="18"/></button>{msg&&<p className="error" role="alert">{msg}</p>}</form><p className="auth-note">{mode==='login'?'Vous n’avez pas de compte ?':'Déjà inscrit ?'} <button className="text-button" disabled={busy} onClick={()=>{setMode(mode==='login'?'signup':'login');setMsg('')}}>{mode==='login'?'Inscrivez-vous':'Connectez-vous'}</button></p></section></div></main>}
