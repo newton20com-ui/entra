@@ -36,3 +36,4 @@ h1,h2,h3{letter-spacing:-.035em}.site-header{background:#fff}.nav{min-height:72p
 /* Native controls retain their intrinsic dimensions. */
 input[type=radio],input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;flex:none;accent-color:var(--accent)}.discovery-controls{padding:0}.catalog-search input::placeholder{font-size:.9rem}.catalog-search button{flex:none}.catalog-search{width:100%}
 @media(max-width:620px){.catalog-search button{font-size:.78rem}.catalog-search input::placeholder{font-size:.8rem}.filter-disclosure{margin-top:5px}.category-strip{margin-bottom:20px}}
+.form input,.form textarea,.form select{font-weight:400}.form input[type=radio],.form input[type=checkbox]{font-weight:inherit}
